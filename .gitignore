@@ -1,0 +1,27 @@
+# Build output
+target/
+*.jar
+*.war
+
+# Local embedded database files
+data/
+*.mv.db
+*.trace.db
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Environment overrides
+.env
+.env.local
