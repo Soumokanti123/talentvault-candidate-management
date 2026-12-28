@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: talentvault-postgres
+    environment:
+      POSTGRES_DB: candidates
+      POSTGRES_USER: candidates
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-candidates}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U candidates -d candidates"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: talentvault-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: candidates
+      DB_USERNAME: candidates
+      DB_PASSWORD: ${DB_PASSWORD:-candidates}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pg_data:
