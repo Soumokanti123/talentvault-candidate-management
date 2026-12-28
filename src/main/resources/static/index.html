@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TalentVault — Candidate Management</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">TV</div>
+            <div>
+                <h1>TalentVault</h1>
+                <p class="subtitle">Candidate Pipeline &amp; Search</p>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <a class="btn btn-ghost" href="/swagger-ui.html" target="_blank" rel="noopener">API Docs</a>
+            <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export CSV</button>
+            <button id="newCandidateBtn" class="btn btn-primary" type="button">+ New Candidate</button>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <!-- Pipeline KPI strip -->
+    <section id="statsStrip" class="stats-strip" aria-label="Pipeline Summary"></section>
+
+    <!-- Search and Filter Panel -->
+    <section class="panel filter-panel" aria-label="Search and Filters">
+        <div class="search-row">
+            <div class="search-input-wrap">
+                <input id="searchInput" type="search" placeholder="Search by name, email, role, company, location, summary, or skill..." autocomplete="off">
+            </div>
+            <div class="sort-wrap">
+                <select id="sortBySelect" aria-label="Sort by">
+                    <option value="createdAt">Sort: Date Added</option>
+                    <option value="updatedAt">Sort: Last Updated</option>
+                    <option value="yearsOfExperience">Sort: Experience</option>
+                    <option value="expectedSalary">Sort: Expected Salary</option>
+                    <option value="firstName">Sort: First Name</option>
+                    <option value="lastName">Sort: Last Name</option>
+                    <option value="status">Sort: Status</option>
+                    <option value="location">Sort: Location</option>
+                </select>
+                <select id="sortDirSelect" aria-label="Sort direction">
+                    <option value="desc">Desc</option>
+                    <option value="asc">Asc</option>
+                </select>
+                <button id="toggleFiltersBtn" class="btn btn-secondary" type="button">Filters</button>
+                <button id="clearFiltersBtn" class="btn btn-ghost" type="button">Reset</button>
+            </div>
+        </div>
+
+        <div id="advancedFilters" class="advanced-filters">
+            <div class="filter-field">
+                <label for="statusFilter">Status</label>
+                <select id="statusFilter">
+                    <option value="">All statuses</option>
+                    <option value="NEW">New</option>
+                    <option value="SCREENING">Screening</option>
+                    <option value="INTERVIEW">Interview</option>
+                    <option value="OFFER">Offer</option>
+                    <option value="HIRED">Hired</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="WITHDRAWN">Withdrawn</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="sourceFilter">Source</label>
+                <select id="sourceFilter">
+                    <option value="">All sources</option>
+                    <option value="LINKEDIN">LinkedIn</option>
+                    <option value="REFERRAL">Referral</option>
+                    <option value="JOB_BOARD">Job Board</option>
+                    <option value="COMPANY_SITE">Company Site</option>
+                    <option value="AGENCY">Agency</option>
+                    <option value="OTHER">Other</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="locationFilter">Location</label>
+                <input id="locationFilter" type="text" placeholder="e.g. Bengaluru, Remote">
+            </div>
+            <div class="filter-field">
+                <label for="skillsFilter">Skills (comma-separated)</label>
+                <input id="skillsFilter" type="text" list="knownSkillsList" placeholder="e.g. java, spring boot">
+                <datalist id="knownSkillsList"></datalist>
+            </div>
+            <div class="filter-field">
+                <label for="skillMatchSelect">Skill Match</label>
+                <select id="skillMatchSelect">
+                    <option value="ALL">Match ALL skills</option>
+                    <option value="ANY">Match ANY skill</option>
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="minExpFilter">Min Exp (yrs)</label>
+                <input id="minExpFilter" type="number" min="0" max="60" step="0.5" placeholder="0">
+            </div>
+            <div class="filter-field">
+                <label for="maxExpFilter">Max Exp (yrs)</label>
+                <input id="maxExpFilter" type="number" min="0" max="60" step="0.5" placeholder="60">
+            </div>
+            <div class="filter-field">
+                <label for="minSalaryFilter">Min Salary</label>
+                <input id="minSalaryFilter" type="number" min="0" step="1000" placeholder="0">
+            </div>
+            <div class="filter-field">
+                <label for="maxSalaryFilter">Max Salary</label>
+                <input id="maxSalaryFilter" type="number" min="0" step="1000" placeholder="250000">
+            </div>
+        </div>
+    </section>
+
+    <!-- Results Table -->
+    <section class="panel table-panel" aria-label="Candidates List">
+        <div class="table-meta">
+            <span id="resultsCount">Loading candidates...</span>
+            <div class="page-size-wrap">
+                <label for="pageSizeSelect">Per page</label>
+                <select id="pageSizeSelect">
+                    <option value="10">10</option>
+                    <option value="20" selected>20</option>
+                    <option value="50">50</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+        <div class="table-scroll">
+            <table class="candidates-table">
+                <thead>
+                <tr>
+                    <th>Candidate</th>
+                    <th>Role &amp; Company</th>
+                    <th>Location</th>
+                    <th>Skills</th>
+                    <th>Exp</th>
+                    <th>Expected Salary</th>
+                    <th>Status</th>
+                    <th class="actions-col">Actions</th>
+                </tr>
+                </thead>
+                <tbody id="candidatesBody"></tbody>
+            </table>
+        </div>
+
+        <div id="emptyState" class="empty-state hidden">
+            <h3>No matching candidates</h3>
+            <p>Try broadening your search criteria or add a new candidate to your pipeline.</p>
+        </div>
+
+        <div class="pagination-bar">
+            <button id="prevPageBtn" class="btn btn-secondary btn-sm" type="button">Previous</button>
+            <span id="pageIndicator" class="page-indicator">Page 1 of 1</span>
+            <button id="nextPageBtn" class="btn btn-secondary btn-sm" type="button">Next</button>
+        </div>
+    </section>
+</main>
+
+<!-- Create / Edit Candidate Modal -->
+<div id="candidateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="modalTitle">New Candidate</h2>
+            <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Close modal">&times;</button>
+        </div>
+        <form id="candidateForm" novalidate>
+            <div id="formGlobalError" class="error-banner hidden" role="alert"></div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="fFirstName">First Name *</label>
+                    <input id="fFirstName" name="firstName" type="text" required maxlength="100">
+                    <span class="field-error" data-error-for="firstName"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fLastName">Last Name *</label>
+                    <input id="fLastName" name="lastName" type="text" required maxlength="100">
+                    <span class="field-error" data-error-for="lastName"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fEmail">Email *</label>
+                    <input id="fEmail" name="email" type="email" required maxlength="255">
+                    <span class="field-error" data-error-for="email"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fPhone">Phone</label>
+                    <input id="fPhone" name="phone" type="text" placeholder="+91-9876543210">
+                    <span class="field-error" data-error-for="phone"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fTitle">Current Title</label>
+                    <input id="fTitle" name="currentTitle" type="text" maxlength="150">
+                    <span class="field-error" data-error-for="currentTitle"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fCompany">Current Company</label>
+                    <input id="fCompany" name="currentCompany" type="text" maxlength="150">
+                    <span class="field-error" data-error-for="currentCompany"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fLocation">Location</label>
+                    <input id="fLocation" name="location" type="text" maxlength="150" placeholder="Bengaluru, India">
+                    <span class="field-error" data-error-for="location"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fExperience">Years of Experience</label>
+                    <input id="fExperience" name="yearsOfExperience" type="number" min="0" max="60" step="0.5" value="0">
+                    <span class="field-error" data-error-for="yearsOfExperience"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fSalary">Expected Salary</label>
+                    <input id="fSalary" name="expectedSalary" type="number" min="0" step="100">
+                    <span class="field-error" data-error-for="expectedSalary"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fCurrency">Currency</label>
+                    <input id="fCurrency" name="currency" type="text" maxlength="3" value="USD">
+                    <span class="field-error" data-error-for="currency"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fStatus">Status</label>
+                    <select id="fStatus" name="status">
+                        <option value="NEW">New</option>
+                        <option value="SCREENING">Screening</option>
+                        <option value="INTERVIEW">Interview</option>
+                        <option value="OFFER">Offer</option>
+                        <option value="HIRED">Hired</option>
+                        <option value="REJECTED">Rejected</option>
+                        <option value="WITHDRAWN">Withdrawn</option>
+                    </select>
+                    <span class="field-error" data-error-for="status"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fSource">Source</label>
+                    <select id="fSource" name="source">
+                        <option value="LINKEDIN">LinkedIn</option>
+                        <option value="REFERRAL">Referral</option>
+                        <option value="JOB_BOARD">Job Board</option>
+                        <option value="COMPANY_SITE">Company Site</option>
+                        <option value="AGENCY">Agency</option>
+                        <option value="OTHER" selected>Other</option>
+                    </select>
+                    <span class="field-error" data-error-for="source"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fLinkedin">LinkedIn URL</label>
+                    <input id="fLinkedin" name="linkedinUrl" type="url" placeholder="https://linkedin.com/in/...">
+                    <span class="field-error" data-error-for="linkedinUrl"></span>
+                </div>
+                <div class="form-group">
+                    <label for="fResume">Resume URL</label>
+                    <input id="fResume" name="resumeUrl" type="url" placeholder="https://...">
+                    <span class="field-error" data-error-for="resumeUrl"></span>
+                </div>
+                <div class="form-group full-width">
+                    <label for="fSkills">Skills (comma-separated)</label>
+                    <input id="fSkills" name="skills" type="text" placeholder="Java, Spring Boot, PostgreSQL, AWS">
+                    <span class="field-error" data-error-for="skills"></span>
+                </div>
+                <div class="form-group full-width">
+                    <label for="fSummary">Summary</label>
+                    <textarea id="fSummary" name="summary" rows="3" maxlength="4000" placeholder="Brief highlights of experience and strengths..."></textarea>
+                    <span class="field-error" data-error-for="summary"></span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelModalBtn" class="btn btn-secondary" type="button">Cancel</button>
+                <button id="saveCandidateBtn" class="btn btn-primary" type="submit">Save Candidate</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Candidate Detail Drawer -->
+<div id="detailDrawer" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawerName">
+    <aside class="drawer-panel">
+        <div class="drawer-header">
+            <div>
+                <h2 id="drawerName">Candidate Details</h2>
+                <p id="drawerSubtitle" class="subtitle"></p>
+            </div>
+            <button id="closeDrawerBtn" class="icon-btn" type="button" aria-label="Close details">&times;</button>
+        </div>
+        <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+    <div class="modal-card modal-sm">
+        <div class="modal-header">
+            <h2 id="deleteTitle">Delete Candidate</h2>
+        </div>
+        <p id="deleteMessage" class="modal-body-text"></p>
+        <div class="modal-footer">
+            <button id="cancelDeleteBtn" class="btn btn-secondary" type="button">Cancel</button>
+            <button id="confirmDeleteBtn" class="btn btn-danger" type="button">Delete</button>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
